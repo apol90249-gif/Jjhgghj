@@ -1,0 +1,238 @@
+-- ==========================================
+-- SCRIPT NAME: Ghleo Hub (Full Function)
+-- ==========================================
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- Global States
+local States = {
+    Speed = false,
+    SpeedVal = 100,
+    Jump = false,
+    JumpVal = 100,
+    Noclip = false,
+    Fly = false,
+    FlySpeed = 50,
+    ESP = false,
+    Invis = false
+}
+
+-- Create ScreenGui
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "GhleoHub"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Main Window (Draggable)
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 240, 0, 360)
+MainFrame.Position = UDim2.new(0.05, 0, 0.2, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 10)
+MainCorner.Parent = MainFrame
+
+-- Title Bar
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 35)
+Title.Text = "⚡ Ghleo Hub v2 ⚡"
+Title.TextColor3 = Color3.fromRGB(0, 255, 170)
+Title.TextSize = 16
+Title.Font = Enum.Font.SourceSansBold
+Title.BackgroundTransparency = 1
+Title.Parent = MainFrame
+
+-- Container for Scrolling Options
+local Scroll = Instance.new("ScrollingFrame")
+Scroll.Size = UDim2.new(1, -10, 1, -45)
+Scroll.Position = UDim2.new(0, 5, 0, 40)
+Scroll.BackgroundTransparency = 1
+Scroll.CanvasSize = UDim2.new(0, 0, 0, 420)
+Scroll.ScrollBarThickness = 4
+Scroll.Parent = MainFrame
+
+local UIList = Instance.new("UIListLayout")
+UIList.Parent = Scroll
+UIList.SortOrder = Enum.SortOrder.LayoutOrder
+UIList.Padding = UDim.new(0, 6)
+
+-- Helper Function to Create Toggle + Input Button
+local function CreateControl(name, hasInput, defaultVal, callback, toggleCallback)
+    local Frame = Instance.new("Frame")
+    Frame.Size = UDim2.new(1, -10, 0, 35)
+    Frame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    Frame.Parent = Scroll
+
+    local Corner = Instance.new("UICorner")
+    Corner.CornerRadius = UDim.new(0, 6)
+    Corner.Parent = Frame
+
+    local ToggleBtn = Instance.new("TextButton")
+    ToggleBtn.Size = hasInput and UDim2.new(0.6, 0, 1, 0) or UDim2.new(1, 0, 1, 0)
+    ToggleBtn.Text = name .. ": OFF"
+    ToggleBtn.TextColor3 = Color3.fromRGB(255, 80, 80)
+    ToggleBtn.Font = Enum.Font.SourceSansBold
+    ToggleBtn.TextSize = 14
+    ToggleBtn.BackgroundTransparency = 1
+    ToggleBtn.Parent = Frame
+
+    local isON = false
+    ToggleBtn.MouseButton1Click:Connect(function()
+        isON = not isON
+        ToggleBtn.Text = name .. (isON and ": ON" or ": OFF")
+        ToggleBtn.TextColor3 = isON and Color3.fromRGB(80, 255, 80) or Color3.fromRGB(255, 80, 80)
+        toggleCallback(isON)
+    end)
+
+    if hasInput then
+        local InputBox = Instance.new("TextBox")
+        InputBox.Size = UDim2.new(0.35, -5, 0.7, 0)
+        InputBox.Position = UDim2.new(0.62, 0, 0.15, 0)
+        InputBox.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+        InputBox.Text = tostring(defaultVal)
+        InputBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+        InputBox.Font = Enum.Font.SourceSans
+        InputBox.TextSize = 13
+        InputBox.Parent = Frame
+
+        local BoxCorner = Instance.new("UICorner")
+        BoxCorner.CornerRadius = UDim.new(0, 4)
+        BoxCorner.Parent = InputBox
+
+        InputBox.FocusLost:Connect(function()
+            local val = tonumber(InputBox.Text)
+            if val then callback(val) end
+        end)
+    end
+end
+
+-- ==========================================
+-- FUNCTION LOGICS
+-- ==========================================
+
+-- 1. วิ่งเร็ว (Speed)
+CreateControl("วิ่งเร็ว", true, States.SpeedVal, function(val)
+    States.SpeedVal = val
+end, function(state)
+    States.Speed = state
+end)
+
+-- 2. กระโดดสูง (Jump)
+CreateControl("กระโดดสูง", true, States.JumpVal, function(val)
+    States.JumpVal = val
+end, function(state)
+    States.Jump = state
+end)
+
+-- 3. บิน (Fly)
+local FlyBV, FlyBG
+CreateControl("บิน (Fly)", false, nil, nil, function(state)
+    States.Fly = state
+    local char = LocalPlayer.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+    local hrp = char.HumanoidRootPart
+
+    if States.Fly then
+        FlyBV = Instance.new("BodyVelocity")
+        FlyBV.MaxForce = Vector3.new(1e9, 1e9, 1e9)
+        FlyBV.Velocity = Vector3.zero
+        FlyBV.Parent = hrp
+
+        FlyBG = Instance.new("BodyGyro")
+        FlyBG.MaxTorque = Vector3.new(1e9, 1e9, 1e9)
+        FlyBG.P = 9e4
+        FlyBG.CFrame = hrp.CFrame
+        FlyBG.Parent = hrp
+
+        task.spawn(function()
+            while States.Fly and hrp and FlyBV do
+                FlyBG.CFrame = Camera.CFrame
+                FlyBV.Velocity = Camera.CFrame.LookVector * States.FlySpeed
+                task.wait()
+            end
+        end)
+    else
+        if FlyBV then FlyBV:Destroy() end
+        if FlyBG then FlyBG:Destroy() end
+    end
+end)
+
+-- 4. ทะลุกำแพง (Noclip)
+CreateControl("ทะลุกำแพง", false, nil, nil, function(state)
+    States.Noclip = state
+end)
+
+-- 5. มองทะลุกำแพง (ESP)
+local ESPTable = {}
+CreateControl("มองทะลุ (ESP)", false, nil, nil, function(state)
+    States.ESP = state
+    if not States.ESP then
+        for _, hl in pairs(ESPTable) do
+            if hl then hl:Destroy() end
+        end
+        ESPTable = {}
+    end
+end)
+
+-- 6. ล่องหน (Invisibility - Client/Transparency Mode)
+CreateControl("ล่องหน", false, nil, nil, function(state)
+    States.Invis = state
+    local char = LocalPlayer.Character
+    if char then
+        for _, v in pairs(char:GetDescendants()) do
+            if v:IsA("BasePart") or v:IsA("Decal") then
+                v.LocalTransparencyModifier = state and 1 or 0
+            end
+        end
+    end
+end)
+
+-- ==========================================
+-- MAIN LOOPS (ให้ฟังก์ชั่นทำงานตลอดเวลา)
+-- ==========================================
+
+RunService.Stepped:Connect(function()
+    local char = LocalPlayer.Character
+    if not char then return end
+    
+    -- Speed & Jump Loop
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    if hum then
+        if States.Speed then hum.WalkSpeed = States.SpeedVal end
+        if States.Jump then 
+            hum.UseJumpPower = true
+            hum.JumpPower = States.JumpVal 
+        end
+    end
+
+    -- Noclip Loop
+    if States.Noclip then
+        for _, part in pairs(char:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = false
+            end
+        end
+    end
+
+    -- ESP Loop
+    if States.ESP then
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and player.Character and not ESPTable[player] then
+                local hl = Instance.new("Highlight")
+                hl.Name = "GhleoESP"
+                hl.FillColor = Color3.fromRGB(0, 255, 100)
+                hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+                hl.Parent = player.Character
+                ESPTable[player] = hl
+            end
+        end
+    end
+end)
